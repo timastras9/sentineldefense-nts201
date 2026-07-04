@@ -1,0 +1,20 @@
+# Secrets — never commit (NIST 800-171 3.13; keeps the Grok key & crypto keys out of VCS)
+.env
+*.key
+
+# Local database & backups (may contain demo CUI)
+*.db
+backups/
+siem/siem_events.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

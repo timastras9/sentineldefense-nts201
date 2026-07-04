@@ -1,0 +1,33 @@
+# SentinelDefense — two services demonstrating CENTRALIZED logging.
+# The `app` ships every log over syslog/UDP to the `siem` collector, which
+# correlates events into alerts and (optionally) triages them with Grok.
+#
+#   docker compose up --build
+#   open http://localhost:8000/docs
+#
+# GROK_API_KEY is read from your .env (optional; AI triage disabled if absent).
+
+services:
+  siem:
+    build: .
+    command: python -m siem.syslog_server
+    environment:
+      SD_SYSLOG_HOST: "0.0.0.0"        # listen on all interfaces inside the network
+      SD_SYSLOG_PORT: "5514"
+      GROK_API_KEY: "${GROK_API_KEY:-}"
+    ports:
+      - "5514:5514/udp"
+
+  app:
+    build: .
+    # Seed the DB (first run) then launch the API server.
+    command: sh -c "python -m app.data.seed; uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      SD_SYSLOG_HOST: "siem"           # ship logs to the collector service by name
+      SD_SYSLOG_PORT: "5514"
+      GROK_API_KEY: "${GROK_API_KEY:-}"
+      SD_ENABLE_ATTACK_DEMOS: "${SD_ENABLE_ATTACK_DEMOS:-false}"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - siem

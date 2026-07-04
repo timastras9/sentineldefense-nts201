@@ -1,0 +1,15 @@
+# SentinelDefense — NTS201 Chapter 1 security demo
+# Each dependency maps to a Chapter 1 security concept (see PRESENTATION.md).
+
+fastapi==0.115.6            # web app / API framework
+uvicorn[standard]==0.34.0  # ASGI server (availability: workers, graceful shutdown)
+sqlmodel==0.0.22           # ORM + Pydantic models (integrity: typed schema, constraints)
+cryptography==44.0.0       # Confidentiality: AES-256-GCM field encryption
+argon2-cffi==23.1.0        # Confidentiality: memory-hard password hashing
+pyjwt==2.10.1              # Confidentiality/Access control: signed JWT sessions
+slowapi==0.1.9             # Availability: rate limiting (DoS/brute-force throttling)
+structlog==24.4.0          # Logging: structured JSON logs (OS/network/application)
+pydantic-settings==2.7.1   # Config management (secrets out of source)
+python-multipart==0.0.20   # form parsing (login form / attack demos)
+requests==2.32.3           # used by demo scripts to exercise the running API
+httpx==0.28.1              # required by FastAPI TestClient (demo walkthrough / tests)
