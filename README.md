@@ -46,6 +46,25 @@ Then run the narrated presentation walkthrough:
 python scripts/demo_walkthrough.py
 ```
 
+## Live demo — publish a public URL with Cloudflare Tunnel
+
+Turn the local app into a public link (great for presenting or submitting):
+
+```bash
+brew install cloudflared          # one-time
+chmod +x scripts/serve_public.sh  # one-time
+./scripts/serve_public.sh
+```
+
+It prints a public `https://<random>.trycloudflare.com` URL — share
+`.../dashboard` for the visual demo. Notes:
+- The URL is **random and changes** each launch, and is live **only while the
+  script runs** (keep the terminal open during your presentation).
+- Secrets stay in your local `.env`; the paid Grok endpoint is rate-limited, and
+  the attack demos remain disabled — safe to expose publicly.
+- For a **permanent** URL on your own domain, use a *named* tunnel
+  (`cloudflared tunnel login` → `cloudflared tunnel create`).
+
 ## Quick start (Docker — shows centralized logging across two services)
 
 ```bash
