@@ -14,7 +14,7 @@ from slowapi.errors import RateLimitExceeded
 from .config import settings
 from .database import init_db
 from .logging_config import configure_logging, network_log, os_log
-from .routers import attacks, auth, records, risk, system
+from .routers import attacks, auth, dashboard, records, risk, system
 from .security.availability import limiter
 
 configure_logging()
@@ -59,6 +59,7 @@ app.include_router(records.router)
 app.include_router(risk.router)
 app.include_router(system.router)
 app.include_router(attacks.router)
+app.include_router(dashboard.router)
 
 
 @app.get("/", tags=["root"])
@@ -66,6 +67,7 @@ def root():
     return {
         "service": "SentinelDefense LLC",
         "purpose": "NTS201 Chapter 1 information-security demonstration",
+        "dashboard": "/dashboard",
         "docs": "/docs",
         "mascot": "Max the office cat 🐾 (badge #009)",
     }

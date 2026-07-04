@@ -41,6 +41,10 @@ def configure_logging() -> None:
     console.setFormatter(logging.Formatter("%(message)s"))
     root.addHandler(console)
 
+    # In-process capture for the live SOC dashboard (log feed + derived alerts).
+    from .monitoring import RingBufferHandler
+    root.addHandler(RingBufferHandler())
+
     # Centralized logging: every record is also sent to the SIEM via syslog/UDP.
     # If the collector isn't up yet, the app must not crash (availability), so we
     # attach the handler defensively.

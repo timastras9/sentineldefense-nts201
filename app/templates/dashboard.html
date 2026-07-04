@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SentinelDefense — SOC Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0e17; --panel:#111827; --panel2:#0d1420; --line:#1f2a3a;
+    --txt:#e5edf7; --muted:#8298b4; --accent:#38bdf8; --good:#34d399;
+    --warn:#fbbf24; --bad:#f87171; --crit:#fb7185;
+    --mono:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px}
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;
+         border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101827,#0a0e17)}
+  .logo{width:34px;height:34px;border-radius:8px;background:radial-gradient(circle at 30% 30%,#38bdf8,#0369a1);
+        display:grid;place-items:center;font-weight:700;color:#04121f}
+  header h1{font-size:16px;margin:0;letter-spacing:.3px}
+  header .sub{color:var(--muted);font-size:12px}
+  .pill{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good)}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--txt);
+       padding:8px 14px;border-radius:8px;cursor:pointer;font-size:13px}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:#0b3b57;border-color:#0e5f8a;color:#cdeeff}
+  main{padding:18px 22px;display:grid;gap:16px;
+       grid-template-columns:repeat(4,1fr);max-width:1500px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .span2{grid-column:span 2}.span4{grid-column:span 4}
+  .kpi{display:flex;flex-direction:column;gap:4px}
+  .kpi .n{font-size:26px;font-weight:700}
+  .kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  .ok{color:var(--good)} .no{color:var(--bad)} .accent{color:var(--accent)}
+  h3{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--panel2)}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase}
+  .score{font-family:var(--mono);font-weight:700;padding:2px 7px;border-radius:6px}
+  .feed{height:280px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.6}
+  .row{display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--panel2)}
+  .tag{font-size:10px;padding:1px 6px;border-radius:5px;border:1px solid var(--line);flex:none}
+  .s-os{color:#a78bfa;border-color:#5b4b8a}
+  .s-network{color:#38bdf8;border-color:#0e5f8a}
+  .s-application{color:#34d399;border-color:#1f6b4d}
+  .lvl-warning{color:var(--warn)} .lvl-error{color:var(--bad)}
+  .alert{padding:8px 10px;margin-bottom:7px;border-left:3px solid var(--bad);
+         background:var(--panel2);border-radius:6px;font-family:var(--mono);font-size:12px}
+  .alert.sig{border-left-color:var(--warn)}
+  .triage{white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;line-height:1.6;
+          background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px;min-height:60px;color:#bfe9ff}
+  .muted{color:var(--muted)} .toolbar{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:6px 8px}
+  .chartbox{height:200px;position:relative}
+  footer{padding:14px 22px;color:var(--muted);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">SD</div>
+  <div>
+    <h1>SentinelDefense LLC — Security Operations Center</h1>
+    <div class="sub">DoD/NSA Cyber Contractor · CUI · CMMC 2.0 L2 / NIST SP 800-171 · mascot: Max 🐾</div>
+  </div>
+  <div class="pill">
+    <span class="dot"></span><span id="statusText" class="muted">live</span>
+    <button class="btn primary" onclick="simulate()">⚡ Simulate attack traffic</button>
+    <button class="btn" onclick="triage()">🤖 Grok triage</button>
+  </div>
+</header>
+
+<main>
+  <!-- ROW 1: CIA / KPI status cards -->
+  <div class="card kpi"><span class="l">Confidentiality</span>
+    <span class="n ok" id="kEnc">AES-256-GCM</span><span class="muted">field encryption + RBAC/clearance</span></div>
+  <div class="card kpi"><span class="l">Integrity</span>
+    <span class="n" id="kInt">…</span><span class="muted" id="kIntMsg">audit hash-chain</span></div>
+  <div class="card kpi"><span class="l">Availability</span>
+    <span class="n ok" id="kHealth">…</span><span class="muted">health · rate-limit · backups</span></div>
+  <div class="card kpi"><span class="l">Active Alerts</span>
+    <span class="n" id="kAlerts">0</span><span class="muted"><span id="kEvents">0</span> events · AI <span id="kAI">?</span></span></div>
+
+  <!-- ROW 2: risk register + control coverage charts -->
+  <div class="card span2">
+    <h3>Risk Register (likelihood × impact)</h3>
+    <table><thead><tr><th>Asset</th><th>Threat</th><th>Vulnerability</th><th>Score</th><th>Control (NIST)</th></tr></thead>
+      <tbody id="riskBody"></tbody></table>
+  </div>
+  <div class="card">
+    <h3>Controls by Category</h3><div class="chartbox"><canvas id="catChart"></canvas></div></div>
+  <div class="card">
+    <h3>Controls by Type</h3><div class="chartbox"><canvas id="typeChart"></canvas></div></div>
+
+  <!-- ROW 3: live logs + alerts + triage -->
+  <div class="card span2">
+    <h3>Live Log Feed — OS / Network / Application</h3>
+    <div class="toolbar">
+      <select id="srcFilter" onchange="loadLogs()">
+        <option value="all">all sources</option>
+        <option value="os">os</option>
+        <option value="network">network</option>
+        <option value="application">application</option>
+      </select>
+      <span class="muted" id="logCount"></span>
+    </div>
+    <div class="feed" id="logFeed"></div>
+  </div>
+  <div class="card">
+    <h3>SIEM Alerts</h3><div class="feed" id="alertFeed"></div></div>
+  <div class="card">
+    <h3>🤖 Grok AI Triage</h3>
+    <div class="triage" id="triageOut">Click “Simulate attack traffic”, then “Grok triage”.</div>
+  </div>
+</main>
+
+<footer>SentinelDefense SOC · data polled from <code>/dashboard/api/*</code> · Max approves 🐾</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let catChart, typeChart;
+
+async function j(url, opts){ const r = await fetch(url, opts); return r.json(); }
+
+async function loadOverview(){
+  const o = await j('/dashboard/api/overview');
+  $('kEnc').textContent = o.encryption;
+  $('kInt').innerHTML = o.integrity.intact ? '<span class="ok">INTACT</span>' : '<span class="no">TAMPERED</span>';
+  $('kIntMsg').textContent = o.integrity.message;
+  $('kHealth').textContent = o.health.toUpperCase();
+  $('kAlerts').innerHTML = o.counts.alerts ? '<span class="no">'+o.counts.alerts+'</span>' : '0';
+  $('kEvents').textContent = o.counts.events;
+  $('kAI').textContent = o.ai_enabled ? 'ON' : 'off';
+}
+
+const COLORS = ['#38bdf8','#34d399','#fbbf24','#a78bfa','#fb7185','#f87171'];
+function donut(ctx, labels, data){
+  return new Chart(ctx, {type:'doughnut',
+    data:{labels, datasets:[{data, backgroundColor:COLORS, borderColor:'#0a0e17', borderWidth:2}]},
+    options:{plugins:{legend:{position:'bottom',labels:{color:'#8298b4',boxWidth:12,font:{size:11}}}},
+             cutout:'60%', maintainAspectRatio:false}});
+}
+
+async function loadRisk(){
+  const r = await j('/dashboard/api/risk');
+  $('riskBody').innerHTML = r.register.map(x=>{
+    const c = x.score>=16?'#f87171':x.score>=9?'#fbbf24':'#34d399';
+    return `<tr><td>${x.asset}</td><td>${x.threat}</td><td class="muted">${x.vulnerability}</td>
+      <td><span class="score" style="background:${c}22;color:${c}">${x.score}</span></td>
+      <td>${x.control} <span class="muted">${x.ref}</span></td></tr>`;}).join('');
+  const cat = r.by_category, typ = r.by_type;
+  if(catChart) catChart.destroy(); if(typeChart) typeChart.destroy();
+  catChart = donut($('catChart'), Object.keys(cat), Object.values(cat));
+  typeChart = donut($('typeChart'), Object.keys(typ), Object.values(typ));
+}
+
+async function loadLogs(){
+  const src = $('srcFilter').value;
+  const logs = await j('/dashboard/api/logs?source='+src);
+  $('logCount').textContent = logs.length+' recent';
+  $('logFeed').innerHTML = logs.map(e=>{
+    const t = (e.ts||'').slice(11,19);
+    return `<div class="row"><span class="tag s-${e.source}">${e.source}</span>
+      <span class="lvl-${e.level}">${e.event||''}</span>
+      <span class="muted" style="margin-left:auto">${t}</span></div>`;}).join('') || '<span class="muted">no events yet</span>';
+}
+
+async function loadAlerts(){
+  const a = await j('/dashboard/api/alerts');
+  $('alertFeed').innerHTML = a.map(x=>{
+    const sig = x.alert.includes('SIGNATURE');
+    return `<div class="alert ${sig?'sig':''}">${x.alert}</div>`;}).join('') || '<span class="muted">no alerts — all clear</span>';
+}
+
+async function simulate(){
+  $('statusText').textContent = 'generating…';
+  await j('/dashboard/api/simulate', {method:'POST'});
+  await refresh(); $('statusText').textContent = 'live';
+}
+
+async function triage(){
+  $('triageOut').textContent = 'Asking Grok…';
+  const r = await j('/dashboard/api/triage', {method:'POST'});
+  $('triageOut').textContent = r.summary || r.note || 'No response.';
+}
+
+async function refresh(){ await Promise.all([loadOverview(), loadLogs(), loadAlerts()]); }
+loadRisk(); refresh();
+setInterval(refresh, 3000);      // live polling
+</script>
+</body>
+</html>
