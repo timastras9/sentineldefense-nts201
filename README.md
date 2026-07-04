@@ -72,9 +72,52 @@ sends bursts of alerts to Grok, which returns an analyst-grade severity call,
 explanation, and containment recommendation. If no key is set, the app and SIEM
 run exactly the same — AI triage is simply skipped (availability first).
 
+## Codebase tour (for students / anyone reading the code)
+
+Every file has a plain-English header comment explaining *what it is* and *why it
+exists*. Here's the map:
+
+```
+app/
+  config.py           Loads settings & secrets from .env (keeps secrets out of code).
+  database.py         Connects to the SQLite database.
+  models.py           Defines the data tables (users, CUI records, audit log, controls, risks).
+  main.py             Wires the whole FastAPI app together; the network request logger.
+  logging_config.py   Sets up structured logging for the 3 sources (OS/network/application).
+  monitoring.py       In-memory buffer that feeds the live dashboard with logs + alerts.
+  ai_analyst.py       Optional: asks Grok (xAI) to triage security alerts.
+  security/
+    confidentiality.py  Encryption (AES-256-GCM) + password hashing (Argon2).  [CIA: C]
+    integrity.py        HMAC checksums + tamper-evident hash-chained audit log. [CIA: I]
+    availability.py     Rate limiting, retries, backups.                        [CIA: A]
+    auth.py             Login, JWT tokens, roles (RBAC), clearance, lockout.
+    attacks.py          Vulnerable-vs-hardened SQLi/XSS teaching code (off by default).
+  routers/            The URL endpoints (auth, records, risk, system, attacks, dashboard).
+  data/seed.py        Fills the database with demo data (users, controls, risks, Max).
+  templates/dashboard.html   The visual Security Operations Center dashboard.
+siem/
+  syslog_server.py    Standalone central log collector (the "SIEM").
+  detection_rules.py  Rules that turn raw logs into alerts.
+scripts/
+  demo_walkthrough.py A narrated tour you can present from.
+```
+
+### Mini-glossary
+- **CIA triad** — Confidentiality (keep secret), Integrity (keep unaltered), Availability (keep reachable).
+- **CUI** — Controlled Unclassified Information; sensitive government data we must protect.
+- **RBAC** — Role-Based Access Control; permissions based on your role.
+- **HMAC** — a keyed fingerprint of data; proves data wasn't changed.
+- **IOC** — Indicator of Compromise; an observable sign of an attack (e.g., many failed logins).
+- **SIEM** — Security Information and Event Management; central system that collects logs and raises alerts.
+- **syslog** — the standard protocol for shipping log messages to a central collector.
+
 ## Acceptable use
 
 This is authorized **security education / defensive** software for a college
 course. The deliberately-vulnerable attack demonstrations are **disabled by
 default**, run **only against this app's own local database**, and never touch any
 external system. Enable them for an in-class demo with `SD_ENABLE_ATTACK_DEMOS=true`.
+
+## License
+
+Released under the **MIT License** — see [LICENSE](LICENSE). © 2026 Tim Astras.

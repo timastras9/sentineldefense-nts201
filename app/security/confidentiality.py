@@ -25,19 +25,34 @@ from ..config import settings
 
 
 def encrypt_field(plaintext: str) -> str:
-    """Encrypt a single sensitive field. Returns base64(nonce || ciphertext||tag)."""
-    aes = AESGCM(settings.field_key_bytes())
-    nonce = os.urandom(12)                       # 96-bit nonce, unique per encryption
-    ct = aes.encrypt(nonce, plaintext.encode(), None)
-    return base64.b64encode(nonce + ct).decode()
+    """Turn readable text (like an SSN) into scrambled ciphertext for storage.
+
+    Step by step:
+      1. Load the secret 256-bit key (kept in .env, never in the code).
+      2. Make a fresh random 12-byte "nonce" — a number used once. Reusing a nonce
+         with the same key is unsafe, so we generate a new one every single time.
+      3. Encrypt. AES-GCM also produces an authentication tag (appended to the
+         ciphertext) that will later prove the data wasn't tampered with.
+      4. Glue nonce + ciphertext together and base64-encode so it stores as text.
+    """
+    aes = AESGCM(settings.field_key_bytes())     # 1. the cipher, keyed with our secret
+    nonce = os.urandom(12)                        # 2. unique 96-bit random nonce
+    ct = aes.encrypt(nonce, plaintext.encode(), None)  # 3. encrypt (ciphertext + tag)
+    return base64.b64encode(nonce + ct).decode()  # 4. store nonce alongside ciphertext
 
 
 def decrypt_field(token: str) -> str:
-    """Reverse encrypt_field. Raises if the ciphertext was tampered with (GCM tag)."""
-    raw = base64.b64decode(token)
-    nonce, ct = raw[:12], raw[12:]
-    aes = AESGCM(settings.field_key_bytes())
-    return aes.decrypt(nonce, ct, None).decode()
+    """Reverse encrypt_field: scrambled text back into readable text.
+
+    We split the stored blob back into the nonce (first 12 bytes) and the
+    ciphertext (the rest), then decrypt. If even one byte was altered in the
+    database, AES-GCM's tag check fails and this RAISES — so tampering can't pass
+    silently. That is confidentiality AND integrity from one primitive.
+    """
+    raw = base64.b64decode(token)                 # undo the base64 text encoding
+    nonce, ct = raw[:12], raw[12:]                # first 12 bytes = nonce, rest = ciphertext
+    aes = AESGCM(settings.field_key_bytes())      # same key as encryption
+    return aes.decrypt(nonce, ct, None).decode()  # decrypt (or raise if tampered)
 
 
 # --- Password hashing (credentials at rest) ---

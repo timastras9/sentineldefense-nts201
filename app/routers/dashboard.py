@@ -17,6 +17,7 @@ from .. import ai_analyst, monitoring
 from ..database import get_session
 from ..logging_config import app_log, network_log, os_log
 from ..models import Control, CUIRecord, Risk
+from ..security.availability import limiter
 from ..security.integrity import verify_chain
 
 router = APIRouter(tags=["dashboard"])
@@ -83,7 +84,8 @@ def alerts():
 
 
 @router.post("/dashboard/api/simulate")
-def simulate():
+@limiter.limit("20/minute")     # public-demo abuse guard: cap how often anyone can spam it
+def simulate(request: Request):
     """Generate representative attack traffic so the feeds & alerts light up live.
 
     Emits real structured log events through all three sources; the in-process
@@ -99,9 +101,14 @@ def simulate():
 
 
 @router.post("/dashboard/api/triage")
-def triage():
-    """Send current alerts to Grok for an analyst summary (optional)."""
-    alert_lines = [a["alert"] for a in monitoring.recent_alerts()]
+@limiter.limit("6/minute")      # this calls a PAID API — throttle hard on a public URL
+def triage(request: Request):
+    """Send current alerts to Grok for an analyst summary (optional).
+
+    Guarded because it spends money: rate-limited above, and we cap how many
+    alert lines we forward so a burst can't run up a large Grok bill.
+    """
+    alert_lines = [a["alert"] for a in monitoring.recent_alerts()][:20]
     if not ai_analyst.is_enabled():
         return {"ai_enabled": False, "summary": None,
                 "note": "Set GROK_API_KEY to enable AI triage."}
